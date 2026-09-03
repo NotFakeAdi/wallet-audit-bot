@@ -1,3 +1,44 @@
+> [!IMPORTANT]
+> **Retired. This bot no longer runs.**
+>
+> Everything here was ported to Python and folded into
+> [raytrack](https://github.com/NotFakeAdi/raytrack), which runs as
+> **@phookabot** and now does both wallet tracking and token auditing. There is
+> one bot, not two.
+>
+> This repository is kept as reference, because the JavaScript is the version
+> that was actually developed and debugged against live data — every threshold
+> and every workaround in it was arrived at for a reason. When something needs
+> adding or removing on the Python side, the map below says where it went.
+
+## Where everything went
+
+| here (JavaScript) | in raytrack (Python) | what it is |
+| --- | --- | --- |
+| `lib/helius.js` | `audit/helius.py` | API client, throttling, retries, call accounting |
+| `lib/solana.js` | `audit/solana.py` | chain adapter, exclusions, enrichment, portfolio |
+| `lib/dexscreener.js` + `lib/creation.js` | `audit/market.py` | pools, price, mint date |
+| `lib/prices.js` | `audit/prices.py` | entry market caps from GeckoTerminal candles |
+| `lib/activity.js` | `audit/activity.py` | buys, sells, cost basis, floating profit |
+| `lib/gmgn.js` | `audit/gmgn.py` | cross-token win rate and profit |
+| `lib/classify.js` | `audit/classify.py` | labels, thresholds, the reporting floor |
+| `lib/funding.js` | `audit/funding.py` | deployer ancestry over the funding graph |
+| `lib/rating.js` | `audit/rating.py` | closed trades and the trust verdict |
+| `lib/store.js` | `audit/store.py` | wallet and GMGN caches |
+| `lib/scan.js` | `audit/scan.py` | orchestration and serialisation |
+| `bot/render.js` | `audit/render.py` | scan results as Telegram messages |
+| `bot/index.js` + `bot/queue.js` | `audit/command.py` | the /scan command, queue and keyboards |
+| `bot/access.js` | *not ported* | raytrack gates on `CHAT_IDS`/`ADMIN_IDS` instead |
+| `bot/menu.js` | *not ported* | /home and its panels |
+| `lib/wallet.js` | *not ported* | the standalone /wallet report |
+
+Three things deliberately did not come across, and are the obvious next
+candidates if they turn out to be missed: the redeemable **access codes**, the
+**/home menu**, and the standalone **/wallet** report. raytrack has its own
+`/wallet` and `/check`, which do a weaker version of the last one.
+
+---
+
 # Wallet Audit
 
 A private Telegram bot that audits Solana token holders. Paste a mint address
