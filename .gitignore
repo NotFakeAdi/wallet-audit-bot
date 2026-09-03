@@ -1,0 +1,7 @@
+node_modules/
+
+# Secrets: the bot token, the Helius key, the GMGN key.
+.env.local
+
+# Runtime state: which chats are unlocked, unused codes, scan counts.
+bot-data/

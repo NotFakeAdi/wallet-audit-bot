@@ -1,0 +1,17 @@
+{
+  "name": "wallet-audit-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "bot/index.js",
+  "scripts": {
+    "start": "node bot/index.js",
+    "bot": "node bot/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "grammy": "^1.46.0"
+  }
+}
