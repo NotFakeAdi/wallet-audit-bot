@@ -103,6 +103,19 @@ const badges = (labels) =>
     .map((l) => TIER[l] ?? l.replace(/_/g, " ").toUpperCase())
     .filter((v, i, a) => a.indexOf(v) === i);
 
+// GMGN returns which trading terminal a wallet uses in the same list as its
+// behavioural tags. "padre, axiom" beside a holding reads as a finding and is
+// not one, so the frontends are dropped and the underscores knocked out.
+const NOISE_TAGS = new Set([
+  "padre", "axiom", "photon", "bullx", "gmgn", "fomo", "bloom", "trojan",
+  "top_renamed", "fresh_wallet",
+]);
+
+const shownTags = (g) =>
+  (g.tags ?? [])
+    .filter((t) => !NOISE_TAGS.has(String(t).toLowerCase()))
+    .map((t) => t.replace(/_/g, " "));
+
 const BAND = { solid: "✅ Worth weighing", mixed: "🟡 Read with care", thin: "🔴 Do not lean on it" };
 
 // Date and time of a chain event, in UTC. Everything else on a card is a chain
@@ -386,3 +399,92 @@ export function fullList(data) {
   if (buf.trim()) out.push(buf.trimEnd());
   return out;
 }
+
+/* ---------------- one wallet, with no token attached ---------------- */
+
+// The /wallet card. Same vocabulary as a holder card so the two read as the
+// same tool, minus everything that only exists relative to a token — no entry
+// market cap, no floating profit, no share of float.
+export function walletReport(r) {
+  const w = r.wallet;
+  const g = w.gmgn;
+  const L = [];
+
+  const tiers = badges(w.labels);
+  L.push(tiers.length ? `<b>WALLET</b> · ${esc(tiers.join(" · "))}` : "<b>WALLET</b>");
+  L.push(`<code>${esc(r.address)}</code>`);
+  L.push("");
+
+  if (w.usdKnown) {
+    L.push(`<b>Worth</b> ${money(w.usdTotal)} across ${w.positionCount} priced position${w.positionCount === 1 ? "" : "s"}`);
+    if (w.stableUsd > 0) {
+      const pct = w.usdTotal > 0 ? Math.round((w.stableUsd / w.usdTotal) * 100) : 0;
+      L.push(`<b>Stables</b> ${money(w.stableUsd)}${pct > 0 ? ` — ${pct}% of the wallet` : ""}`);
+    }
+  } else {
+    L.push("<b>Worth</b> could not be priced");
+  }
+
+  if (w.firstTxTs) L.push(`<b>First seen</b> ${stamp(w.firstTxTs)}`);
+  if (w.lastTxTs) L.push(`<b>Last active</b> ${stamp(w.lastTxTs)}`);
+  L.push(`<b>Transactions</b> ${w.txCount.toLocaleString()}${w.txExact ? "" : "+"}`);
+
+  L.push("");
+  L.push("<b>TRADER RECORD</b> <i>— all tokens, last 30 days</i>");
+  if (g) {
+    L.push(
+      g.winRate === null
+        ? `Win rate ${g.statsKnown ? "not enough trades to score" : "not looked up"}`
+        : `Win rate <b>${Math.round(g.winRate)}%</b> over ${g.tokens} tokens`
+    );
+    const parts = [];
+    if (g.realisedUsd !== null) parts.push(`Realised ${signed(g.realisedUsd)}`);
+    if (g.unrealisedUsd !== null) parts.push(`unrealised ${signed(g.unrealisedUsd)}`);
+    if (parts.length) L.push(parts.join(" · "));
+    if (g.netUsd !== null) {
+      const pct = g.costUsd > 0 ? ` (${moved((g.netUsd / g.costUsd) * 100)})` : "";
+      L.push(`Net <b>${signed(g.netUsd)}</b>${pct}`);
+    }
+    if (g.statsKnown) {
+      if (g.avgHoldSec) L.push(`Holds for ${hold(g.avgHoldSec)} on average`);
+      const graded = g.rugged + g.losers + g.small + g.good + g.moon;
+      if (graded > 0) L.push(`${g.moon + g.good} positions over 2x · ${g.rugged} below −50%`);
+    }
+    if (g.allTimeRealisedUsd !== null) L.push(`All time ${signed(g.allTimeRealisedUsd)} realised`);
+    if (shownTags(g).length) L.push(`Tagged: ${esc(shownTags(g).join(", "))}`);
+    if (g.twitter) {
+      L.push(`<a href="https://x.com/${esc(g.twitter)}">@${esc(g.twitter)}</a> · ${g.followers.toLocaleString()} followers`);
+    }
+  } else {
+    L.push(`<i>${esc(MISSING_RECORD[r.gmgnStatus] ?? MISSING_RECORD.default)}</i>`);
+  }
+
+  const held = (w.positions ?? []).filter((p) => p.usd >= Math.max(50, w.usdTotal * 0.001));
+  if (held.length) {
+    L.push("");
+    L.push("<b>BIGGEST HOLDINGS</b>");
+    for (const p of held.slice(0, 10)) L.push(`${esc(p.symbol)} — ${money(p.usd)}`);
+    const hidden = w.positionCount - held.length;
+    if (hidden > 0) L.push(`<i>and ${hidden} smaller</i>`);
+  }
+
+  if (w.rating) {
+    L.push("");
+    L.push(BAND[w.rating.band] ?? w.rating.band);
+    for (const n of w.rating.notes.slice(0, 5)) {
+      L.push(`${n.points >= 0 ? "+" : "−"} ${esc(n.text)}`);
+    }
+  }
+
+  L.push("");
+  L.push(`<a href="https://solscan.io/account/${esc(r.address)}">Open in Solscan</a>`);
+  return L.join("\n").slice(0, CAP);
+}
+
+const MISSING_RECORD = {
+  "no key": "No GMGN key on this server, so there is no cross-token record.",
+  "rate-limited": "GMGN rate-limited this lookup. Records cache for six hours, so try again shortly.",
+  unreachable: "GMGN could not be reached.",
+  "no record": "GMGN has no record of this wallet.",
+  default: "No cross-token record for this wallet.",
+};

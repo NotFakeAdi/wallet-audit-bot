@@ -12,6 +12,7 @@
 import "./env.js";
 import { Bot, InlineKeyboard, GrammyError, HttpError } from "grammy";
 import { runScan } from "../lib/scan.js";
+import { auditWallet } from "../lib/wallet.js";
 import { normaliseParams } from "../lib/classify.js";
 import * as access from "./access.js";
 import * as render from "./render.js";
@@ -179,6 +180,27 @@ bot.command("redeem", async (ctx) => {
 /* ---------------- scanning ---------------- */
 
 bot.command("scan", (ctx) => startScan(ctx, (ctx.match ?? "").trim()));
+
+// One wallet on its own, with no token attached. Four calls rather than three
+// hundred, so it does not queue and does not count against the daily scans.
+bot.command("wallet", async (ctx) => {
+  if (!access.isAllowed(ctx.chat.id)) return ctx.reply(statusCard(ctx.chat, false), cardOpts);
+  const address = (ctx.match ?? "").trim();
+  if (!BASE58.test(address)) {
+    return ctx.reply("Send a wallet address: <code>/wallet &lt;address&gt;</code>", { parse_mode: "HTML" });
+  }
+  const msg = await ctx.reply(`⏳ Reading <code>${render.esc(address)}</code>`, { parse_mode: "HTML" });
+  try {
+    const report = await auditWallet(address);
+    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, render.walletReport(report), cardOpts);
+  } catch (err) {
+    await ctx.api
+      .editMessageText(ctx.chat.id, msg.message_id, `❌ ${render.esc(err.message ?? "Lookup failed.")}`, {
+        parse_mode: "HTML",
+      })
+      .catch(() => {});
+  }
+});
 
 bot.on("message:text", async (ctx) => {
   const text = ctx.message.text.trim();
@@ -439,6 +461,7 @@ await bot.api.setMyCommands([
   { command: "help", description: "What this bot does" },
   { command: "home", description: "Menu: what this bot does" },
   { command: "info", description: "Every command" },
+  { command: "wallet", description: "Look up one wallet's trading record" },
   { command: "home", description: "Menu — what this bot does" },
   { command: "info", description: "Every command" },
   { command: "quota", description: "How many scans are left today" },
